@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoHabit - Sustainable Living Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --eco-green: #10b981;
+            --eco-dark: #065f46;
+            --eco-light: #ecfdf5;
+            --bg-gray: #f9fafb;
+            --text-main: #111827;
+            --text-muted: #6b7280;
+            --white: #ffffff;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --radius: 1rem;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-gray);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text-main);
+            padding-bottom: 2rem;
+        }
+
+        nav {
+            background-color: var(--eco-green);
+            color: white;
+            padding: 1rem;
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .nav-content {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media (min-width: 768px) {
+            main { grid-template-columns: 2fr 1fr; }
+        }
+
+        .card {
+            background: var(--white);
+            padding: 1.5rem;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 1.5rem;
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Action Buttons */
+        .eco-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1rem;
+        }
+
+        .eco-btn {
+            background: var(--eco-light);
+            border: 2px solid transparent;
+            padding: 1.5rem 1rem;
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 0.5rem;
+        }
+
+        .eco-btn:hover {
+            border-color: var(--eco-green);
+            transform: translateY(-2px);
+        }
+
+        .eco-btn.active {
+            background: var(--eco-green);
+            color: white;
+        }
+
+        .icon { font-size: 2rem; }
+
+        /* Progress Stats */
+        .stat-box {
+            background: var(--eco-light);
+            padding: 1rem;
+            border-radius: var(--radius);
+            text-align: center;
+            flex: 1;
+        }
+
+        .stat-val {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--eco-dark);
+        }
+
+        /* Goal & Streak */
+        .streak-badge {
+            background: #fef3c7;
+            color: #92400e;
+            padding: 0.5rem 1rem;
+            border-radius: 2rem;
+            font-weight: bold;
+            display: inline-block;
+            margin-bottom: 1rem;
+        }
+
+        .progress-bar-bg {
+            background: #e5e7eb;
+            height: 12px;
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+
+        .progress-bar-fill {
+            background: var(--eco-green);
+            height: 100%;
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+
+<nav>
+    <div class="nav-content">
+        <div style="display:flex; align-items:center; gap:0.5rem; font-weight:bold; font-size:1.4rem;">
+            <span>🌱</span> EcoHabit
+        </div>
+        <div id="dateDisplay">-- --- ----</div>
+    </div>
+</nav>
+
+<main>
+    <!-- Left Column -->
+    <section>
+        <div class="card">
+            <div class="streak-badge">🔥 <span id="streakVal">0</span> Day Streak</div>
+            <h2 class="card-title">Today's Eco-Actions</h2>
+            <div class="eco-grid" id="actionGrid">
+                <button class="eco-btn" onclick="toggleAction('plastic')">
+                    <span class="icon">🥤</span>
+                    <span>No Single-Use Plastic</span>
+                </button>
+                <button class="eco-btn" onclick="toggleAction('energy')">
+                    <span class="icon">💡</span>
+                    <span>Conserved Energy</span>
+                </button>
+                <button class="eco-btn" onclick="toggleAction('recycle')">
+                    <span class="icon">♻️</span>
+                    <span>Recycled Items</span>
+                </button>
+                <button class="eco-btn" onclick="toggleAction('transport')">
+                    <span class="icon">🚲</span>
+                    <span>Green Transport</span>
+                </button>
+                <button class="eco-btn" onclick="toggleAction('water')">
+                    <span class="icon">🚿</span>
+                    <span>Saved Water</span>
+                </button>
+                <button class="eco-btn" onclick="toggleAction('meatless')">
+                    <span class="icon">🥗</span>
+                    <span>Meatless Meal</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">Impact Summary</h2>
+            <div style="height: 250px;">
+                <canvas id="impactChart"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <!-- Right Column -->
+    <aside>
+        <div class="card">
+            <h2 class="card-title">Daily Goal</h2>
+            <div id="goalStatus">Actions: 0/4</div>
+            <div class="progress-bar-bg">
+                <div id="goalProgress" class="progress-bar-fill"></div>
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Aim for 4 actions daily to keep your streak!</p>
+        </div>
+
+        <div class="card" style="background: var(--eco-dark); color: white;">
+            <h2 class="card-title">💡 Eco Tip</h2>
+            <p id="ecoTip" style="font-style: italic;">Lowering your thermostat by just 1°C can cut your heating bill by 10%.</p>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">Recent Achievements</h2>
+            <div id="achievementList" style="display:flex; flex-direction:column; gap:0.5rem;">
+                <div style="font-size:0.9rem; color:var(--text-muted); text-align:center; padding:1rem;">
+                    Perform actions to unlock badges!
+                </div>
+            </div>
+        </div>
+    </aside>
+</main>
+
+<script>
+    let state = {
+        todayActions: [],
+        streak: 0,
+        history: [2, 4, 3, 5, 2, 6, 0], // Last 7 days
+        lastActive: null
+    };
+
+    const tips = [
+        "Unplug electronics when not in use to stop 'vampire' energy drain.",
+        "A dripping tap can waste 15 liters of water a day.",
+        "Wash clothes in cold water to save 90% of washing machine energy.",
+        "Composting at home reduces landfill methane emissions.",
+        "Using a reusable bag saves an average of 300 plastic bags per year."
+    ];
+
+    let chart;
+
+    window.onload = () => {
+        loadData();
+        initChart();
+        updateUI();
+        document.getElementById('dateDisplay').innerText = new Date().toDateString();
+        document.getElementById('ecoTip').innerText = tips[Math.floor(Math.random() * tips.length)];
+    };
+
+    function toggleAction(id) {
+        const index = state.todayActions.indexOf(id);
+        if (index > -1) {
+            state.todayActions.splice(index, 1);
+        } else {
+            state.todayActions.push(id);
+        }
+        updateUI();
+    }
+
+    function updateUI() {
+        // Update buttons
+        document.querySelectorAll('.eco-btn').forEach(btn => {
+            const action = btn.getAttribute('onclick').match(/'([^']+)'/)[1];
+            btn.classList.toggle('active', state.todayActions.includes(action));
+        });
+
+        // Update Progress
+        const count = state.todayActions.length;
+        const goal = 4;
+        const percent = Math.min((count / goal) * 100, 100);
+        document.getElementById('goalStatus').innerText = `Actions: ${count}/${goal}`;
+        document.getElementById('goalProgress').style.width = percent + '%';
+        document.getElementById('streakVal').innerText = state.streak;
+
+        updateAchievements(count);
+        saveData();
+        updateChart();
+    }
+
+    function updateAchievements(count) {
+        const list = document.getElementById('achievementList');
+        let html = '';
+        if (count >= 1) html += '<div>🥉 Eco Starter (1 action)</div>';
+        if (count >= 4) html += '<div>🥈 Planet Protector (Goal met)</div>';
+        if (count >= 6) html += '<div>🥇 Zero Waste Hero (All actions)</div>';
+        if (html === '') html = '<div style="font-size:0.8rem; text-align:center;">No badges today yet.</div>';
+        list.innerHTML = html;
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('impactChart').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                datasets: [{
+                    label: 'Actions Completed',
+                    data: state.history,
+                    backgroundColor: '#10b981',
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 6, ticks: { stepSize: 1 } },
+                    x: { grid: { display: false } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    function updateChart() {
+        if (chart) {
+            chart.data.datasets[0].data[6] = state.todayActions.length;
+            chart.update();
+        }
+    }
+
+    function saveData() {
+        state.lastActive = new Date().toDateString();
+        localStorage.setItem('ecohabit_state', JSON.stringify(state));
+    }
+
+    function loadData() {
+        const saved = localStorage.getItem('ecohabit_state');
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            const today = new Date().toDateString();
+
+            if (parsed.lastActive !== today) {
+                // If it's a new day, update history and streak
+                state.history.shift();
+                state.history.push(parsed.todayActions.length);
+
+                if (parsed.todayActions.length >= 4) {
+                    state.streak = parsed.streak + 1;
+                } else {
+                    state.streak = 0;
+                }
+                state.todayActions = [];
+            } else {
+                state = parsed;
+            }
+        }
+    }
+</script>
+
+</body>
+</html>

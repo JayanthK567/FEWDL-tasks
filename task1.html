@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HydroTrack - Personal Hydration Assistant</title>
+    <!-- Chart.js is still used for the canvas visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* CSS Variables for consistent theming */
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #2563eb;
+            --primary-light: #dbeafe;
+            --bg-gray: #f8fafc;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --white: #ffffff;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --radius: 1.5rem;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-gray);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text-main);
+            line-height: 1.5;
+            padding-bottom: 3rem;
+        }
+
+        /* Navigation */
+        nav {
+            background-color: var(--primary);
+            color: var(--white);
+            padding: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: var(--shadow);
+        }
+
+        .nav-container {
+            max-width: 900px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        #clock {
+            background: rgba(0, 0, 0, 0.1);
+            padding: 0.25rem 0.75rem;
+            border-radius: 1rem;
+            font-size: 0.875rem;
+        }
+
+        /* Layout */
+        main {
+            max-width: 900px;
+            margin: 1.5rem auto;
+            padding: 0 1rem;
+            display: grid;
+            gap: 1.5rem;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (min-content: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--white);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .centered-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text-main);
+        }
+
+        /* Water Wave Animation */
+        .water-wave {
+            position: relative;
+            height: 180px;
+            width: 180px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            overflow: hidden;
+            border: 4px solid var(--white);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+            margin: 1rem 0;
+        }
+
+        .wave-fill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: var(--primary);
+            transition: height 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .percentage-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--text-main);
+            z-index: 10;
+        }
+
+        /* Buttons & Controls */
+        .btn-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .quick-btn {
+            background: var(--white);
+            border: 2px solid var(--primary-light);
+            border-radius: 1rem;
+            padding: 1rem 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .quick-btn:hover {
+            border-color: var(--primary);
+            background: var(--primary-light);
+        }
+
+        .quick-btn:active {
+            transform: scale(0.95);
+        }
+
+        .emoji { font-size: 1.5rem; }
+        .btn-label { font-size: 0.8rem; font-weight: bold; }
+
+        .custom-input-group {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        input[type="number"] {
+            flex: 1;
+            padding: 0.6rem 1rem;
+            border: 1px solid #ddd;
+            border-radius: 0.75rem;
+            outline: none;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary-light);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.6rem 1.2rem;
+            border-radius: 0.75rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .btn-primary:hover { background: var(--primary-dark); }
+
+        /* Goal Slider */
+        .slider-container {
+            margin-top: 1rem;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: var(--primary-light);
+            border-radius: 5px;
+            outline: none;
+            appearance: none;
+        }
+
+        .slider-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+        }
+
+        /* Stats Row */
+        .stats-row {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 768px) {
+            .stats-row {
+                grid-template-columns: 2fr 1fr;
+            }
+        }
+
+        .promo-card {
+            background: var(--primary);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .btn-outline {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            padding: 0.75rem;
+            border-radius: 0.75rem;
+            width: 100%;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 1rem;
+        }
+
+        .btn-outline:hover { background: rgba(255, 255, 255, 0.3); }
+
+        /* Log List */
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .btn-text-red {
+            color: #ef4444;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .log-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            max-height: 250px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        .log-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-gray);
+            padding: 0.75rem 1rem;
+            border-radius: 1rem;
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+
+        .log-info {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+        }
+
+        .log-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 2rem 0;
+        }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div class="nav-container">
+            <div class="logo">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                HydroTrack
+            </div>
+            <div id="clock">--:--</div>
+        </div>
+    </nav>
+
+    <main>
+        <div class="dashboard-grid">
+            <!-- Left: Progress -->
+            <div class="card centered-card">
+                <h2 class="card-title">Daily Progress</h2>
+                <div class="water-wave">
+                    <div id="waveFill" class="wave-fill" style="height: 0%;"></div>
+                    <div class="percentage-overlay" id="percentText">0%</div>
+                </div>
+                <p id="statsText" style="font-weight: 600; color: var(--text-muted);">0 / 2500 ml</p>
+            </div>
+
+            <!-- Right: Controls -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                <div class="card">
+                    <h3 class="card-title">Quick Log</h3>
+                    <div class="btn-grid">
+                        <button class="quick-btn" onclick="addWater(250)">
+                            <span class="emoji">💧</span>
+                            <span class="btn-label">250ml</span>
+                        </button>
+                        <button class="quick-btn" onclick="addWater(500)">
+                            <span class="emoji">🥤</span>
+                            <span class="btn-label">500ml</span>
+                        </button>
+                        <button class="quick-btn" onclick="addWater(750)">
+                            <span class="emoji">🍾</span>
+                            <span class="btn-label">750ml</span>
+                        </button>
+                    </div>
+                    <div class="custom-input-group">
+                        <input type="number" id="customAmount" placeholder="Custom ml">
+                        <button class="btn-primary" onclick="addCustomWater()">Add</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3 class="card-title">Daily Goal</h3>
+                    <div class="slider-container">
+                        <input type="range" id="goalRange" min="1000" max="5000" step="100" value="2500">
+                        <div class="slider-labels">
+                            <span>1000ml</span>
+                            <span id="goalValue" style="color: var(--primary); font-weight: bold;">2500ml</span>
+                            <span>5000ml</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-row">
+            <div class="card">
+                <h3 class="card-title">Hydration History (7 Days)</h3>
+                <canvas id="historyChart" style="max-height: 200px;"></canvas>
+            </div>
+            <div class="card promo-card">
+                <div>
+                    <h3 style="font-size: 1.25rem; margin-bottom: 0.5rem;">Daily Tip</h3>
+                    <p id="quoteBox" style="font-style: italic; font-size: 0.95rem; opacity: 0.9;">Water is essential for your focus and energy.</p>
+                </div>
+                <button class="btn-outline" onclick="toggleReminders()" id="reminderBtn">
+                    🔔 Reminders On
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="log-header">
+                <h3 class="card-title" style="margin-bottom: 0;">Recent Intake</h3>
+                <button class="btn-text-red" onclick="resetDaily()">Reset Day</button>
+            </div>
+            <div id="logList" class="log-list">
+                <p class="empty-state">No water logged yet today.</p>
+            </div>
+        </div>
+    </main>
+
+    <audio id="notifSound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"></audio>
+
+    <script>
+        // State Management
+        let state = {
+            dailyGoal: 2500,
+            currentIntake: 0,
+            logs: [],
+            history: [1800, 2200, 2500, 2100, 2600, 1900, 0],
+            remindersEnabled: true
+        };
+
+        const quotes = [
+            "Your body is about 60% water. Keep it that way!",
+            "Feeling tired? You might just be dehydrated.",
+            "Water is the only drink for a wise man.",
+            "A glass of water now saves a headache later.",
+            "Hydration is key to glowing skin and high energy."
+        ];
+
+        let chart;
+
+        // Start
+        window.onload = () => {
+            loadLocalData();
+            initChart();
+            updateUI();
+            updateClock();
+            setInterval(updateClock, 1000);
+            setInterval(checkReminders, 60000);
+
+            document.getElementById('quoteBox').innerText = quotes[Math.floor(Math.random() * quotes.length)];
+        };
+
+        function updateUI() {
+            const percentage = Math.min(Math.round((state.currentIntake / state.dailyGoal) * 100), 100);
+            document.getElementById('waveFill').style.height = `${percentage}%`;
+            document.getElementById('percentText').innerText = `${percentage}%`;
+            document.getElementById('statsText').innerText = `${state.currentIntake} / ${state.dailyGoal} ml`;
+            document.getElementById('goalValue').innerText = `${state.dailyGoal}ml`;
+            document.getElementById('goalRange').value = state.dailyGoal;
+
+            renderLogs();
+            saveLocalData();
+            updateChart();
+        }
+
+        function addWater(amount) {
+            const now = new Date();
+            const entry = {
+                id: Date.now(),
+                amount: amount,
+                time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+            state.currentIntake += amount;
+            state.logs.unshift(entry);
+            updateUI();
+        }
+
+        function addCustomWater() {
+            const input = document.getElementById('customAmount');
+            const val = parseInt(input.value);
+            if (val > 0) {
+                addWater(val);
+                input.value = '';
+            }
+        }
+
+        function renderLogs() {
+            const list = document.getElementById('logList');
+            if (state.logs.length === 0) {
+                list.innerHTML = `<p class="empty-state">No water logged yet today.</p>`;
+                return;
+            }
+            list.innerHTML = state.logs.map(log => `
+                <div class="log-item">
+                    <div class="log-info">
+                        <span style="color: var(--primary);">💧</span>
+                        <span>${log.amount}ml</span>
+                    </div>
+                    <span class="log-time">${log.time}</span>
+                </div>
+            `).join('');
+        }
+
+        function toggleReminders() {
+            state.remindersEnabled = !state.remindersEnabled;
+            const btn = document.getElementById('reminderBtn');
+            btn.innerText = state.remindersEnabled ? '🔔 Reminders On' : '🔕 Reminders Off';
+            btn.style.background = state.remindersEnabled ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0,0,0,0.2)';
+        }
+
+        function checkReminders() {
+            if (!state.remindersEnabled) return;
+            const now = new Date();
+            if (now.getHours() >= 9 && now.getHours() <= 21 && now.getMinutes() === 0) {
+                if (state.currentIntake < state.dailyGoal) {
+                    document.getElementById('notifSound').play().catch(() => {});
+                }
+            }
+        }
+
+        function resetDaily() {
+            if (confirm("Reset today's progress?")) {
+                state.currentIntake = 0;
+                state.logs = [];
+                updateUI();
+            }
+        }
+
+        document.getElementById('goalRange').addEventListener('input', (e) => {
+            state.dailyGoal = parseInt(e.target.value);
+            updateUI();
+        });
+
+        function saveLocalData() {
+            localStorage.setItem('hydrotrack_state_vanilla', JSON.stringify(state));
+        }
+
+        function loadLocalData() {
+            const saved = localStorage.getItem('hydrotrack_state_vanilla');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                const lastDate = localStorage.getItem('hydrotrack_last_date');
+                const today = new Date().toDateString();
+
+                if (lastDate !== today) {
+                    state.history.shift();
+                    state.history.push(parsed.currentIntake);
+                    state.currentIntake = 0;
+                    state.logs = [];
+                    localStorage.setItem('hydrotrack_last_date', today);
+                } else {
+                    state = parsed;
+                }
+            }
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('historyChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'Water (ml)',
+                        data: state.history,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function updateChart() {
+            if (chart) {
+                chart.data.datasets[0].data[6] = state.currentIntake;
+                chart.update();
+            }
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+    </script>
+</body>
+</html>
